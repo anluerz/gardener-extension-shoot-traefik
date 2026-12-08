@@ -1,5 +1,5 @@
 # Build the manager binary
-FROM golang:1.27.4@sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.4@sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5 AS builder
 ARG TARGETOS
 ARG TARGETARCH
 
@@ -15,10 +15,9 @@ RUN go mod download
 COPY . .
 
 # Build
-# the GOARCH has no default value to allow the binary to be built according to the host where the command
-# was called. For example, if we call make docker-build in a local env which has the Apple Silicon M1 SO
-# the docker BUILDPLATFORM arg will be linux/arm64 when for Apple x86 it will be linux/amd64. Therefore,
-# by leaving it empty we can ensure that the container and binary shipped on it will have the same platform.
+# The builder stage runs natively on $BUILDPLATFORM (the host, e.g. linux/arm64 on Apple Silicon) and
+# cross-compiles the binary for the requested target platform via GOOS/GOARCH (from TARGETOS/TARGETARCH),
+# so the Go toolchain is never emulated and the binary matches the platform of the final image.
 RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} go build -a -o bin/extension-traefik ./cmd/extension-traefik
 
 # Use distroless as minimal base image to package the manager binary
